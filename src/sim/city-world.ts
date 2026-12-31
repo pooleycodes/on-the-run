@@ -5,7 +5,9 @@
 
 import RAPIER from '@dimforge/rapier3d-compat';
 import { cityBodies, type BodyData, type CityData, type Surface } from './city-data';
-import { ANGULAR_DRAG, GRAVITY, LINEAR_DRAG, SUB_STEPS, TIME_STEP } from './constants';
+import {
+  ANGULAR_DRAG, GRAVITY, LINEAR_DRAG, METRES_PER_FOOT, MIN_IMPACT, SUB_STEPS, TIME_STEP,
+} from './constants';
 
 const SOLID = 1;
 const MOVABLE = 2;
@@ -24,6 +26,36 @@ export interface RayHit {
   distance: number;
   point: Vec;
   normal: Vec;
+}
+
+export interface Impact {
+  /** Name of the body that was hit. */
+  name: string;
+  /** Closing speed along the contact normal, in metres per second. */
+  speed: number;
+}
+
+interface Motion {
+  linear: Vec;
+  angular: Vec;
+  centre: Vec;
+}
+
+const STILL: Vec = { x: 0, y: 0, z: 0 };
+const motionOf = (body: RAPIER.RigidBody): Motion => ({
+  linear: body.linvel(),
+  angular: body.angvel(),
+  centre: body.worldCom(),
+});
+
+/** Speed of a point on a moving body, along a direction. */
+function speedAlong({ linear, angular, centre }: Motion, point: Vec, direction: Vec) {
+  const [x, y, z] = [point.x - centre.x, point.y - centre.y, point.z - centre.z];
+  return (
+    (linear.x + angular.y * z - angular.z * y) * direction.x +
+    (linear.y + angular.z * x - angular.x * z) * direction.y +
+    (linear.z + angular.x * y - angular.y * x) * direction.z
+  );
 }
 
 export class CityWorld {
@@ -97,9 +129,54 @@ export class CityWorld {
     return rigid;
   }
 
-  /** Advances one game frame. */
-  step() {
-    for (let i = 0; i < SUB_STEPS; i++) this.physics.step();
+  /** Advances one game frame and lists what `body` ran into, in order. */
+  step(body: RAPIER.RigidBody): Impact[] {
+    const impacts: Impact[] = [];
+    // Speeds have to be read before each step, because the step is what stops the car.
+    const others = new Map<number, Motion>();
+    for (const other of this.movable.values()) if (!other.isSleeping()) others.set(other.handle, motionOf(other));
+    for (let i = 0; i < SUB_STEPS; i++) {
+      const before = motionOf(body);
+      this.physics.step();
+      this.findImpacts(body, before, others, impacts);
+    }
+    return impacts;
+  }
+
+  private findImpacts(body: RAPIER.RigidBody, before: Motion, others: Map<number, Motion>, impacts: Impact[]) {
+    const collider = body.collider(0);
+    this.physics.contactPairsWith(collider, (other) => {
+      const otherBody = other.parent()!;
+      let fastest = 0;
+      this.physics.contactPair(collider, other, (manifold) => {
+        const normal = manifold.normal();
+        for (let i = 0; i < manifold.numSolverContacts(); i++) {
+          const point = manifold.solverContactPoint(i);
+          if (!point) continue;
+          const motion = others.get(otherBody.handle);
+          const closing = speedAlong(before, point, normal) - (motion ? speedAlong(motion, point, normal) : 0);
+          fastest = Math.max(fastest, Math.abs(closing));
+        }
+      });
+      const speed = fastest * METRES_PER_FOOT;
+      if (speed >= MIN_IMPACT) impacts.push({ name: this.names.get(other.handle) ?? '', speed });
+    });
+  }
+
+  /** Puts everything that can move back where it started. */
+  reset() {
+    for (const body of this.data.bodies) {
+      const rigid = this.movable.get(body.name);
+      if (!rigid) continue;
+      const [x, y, z] = body.position;
+      const [i, j, k, w] = body.rotation;
+      rigid.setTranslation({ x, y, z }, true);
+      rigid.setRotation({ x: i, y: j, z: k, w }, true);
+      rigid.setLinvel(STILL, true);
+      rigid.setAngvel(STILL, true);
+      if (body.asleep) rigid.sleep();
+    }
+    this.setZone(1);
   }
 
   /** Nearest visible or movable object along a unit direction. */

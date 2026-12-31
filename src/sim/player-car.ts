@@ -36,6 +36,8 @@ export class PlayerCar {
   /** Forward speed in feet per second of game time. */
   speed = 0;
   sliding = false;
+  /** Speed along the car's own roof direction. Negative while falling. */
+  climb = 0;
 
   private lastGround: Ground = 'road';
   private flippedFor = 0;
@@ -67,9 +69,16 @@ export class PlayerCar {
     this.readPose();
   }
 
+  get isFlipped() {
+    return this.flippedFor > 0;
+  }
+
+  get isRecovering() {
+    return this.recovering > 0;
+  }
+
   reset() {
     this.place(this.start.position, this.start.rotation);
-    this.city.setZone(1);
   }
 
   place(position: Vector3, rotation: Quaternion) {
@@ -146,6 +155,7 @@ export class PlayerCar {
     const steer = Number(input.left) - Number(input.right);
 
     this.speed = velocity.dot(forward);
+    this.climb = velocity.dot(up);
     const slide = velocity.dot(right);
     const share = Math.min(Math.abs(this.speed) / h.maxSpeed, 1);
     const grip = this.ground === 'air' ? 0 : h.grip;

@@ -7,8 +7,28 @@
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <div id="readout"></div>
-    <div id="status">Loading the city…</div>
+    <div id="hud" hidden>
+      <div id="fuel" class="gauge" role="meter" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100">
+        <img src="./assets/gauge-fuel.webp" alt="" /><img class="marker" src="./assets/gauge-marker.webp" alt="" />
+      </div>
+      <div id="body" class="gauge" role="meter" aria-label="Car condition" aria-valuemin="0" aria-valuemax="100">
+        <img src="./assets/gauge-body.webp" alt="" /><img class="marker" src="./assets/gauge-marker.webp" alt="" />
+      </div>
+      <div id="readout"></div>
+    </div>
+    <div id="message" role="status">Loading the city…</div>
+    <section id="results" aria-labelledby="results-title" hidden>
+      <h1 id="results-title" data-value="title"></h1>
+      <dl>
+        <div><dt>Fuel left</dt><dd data-value="fuel-left"></dd></div>
+        <div><dt>Fuel collected</dt><dd data-value="fuel-found"></dd></div>
+        <div><dt>Car condition</dt><dd data-value="body-left"></dd></div>
+        <div><dt>Repairs collected</dt><dd data-value="repairs-found"></dd></div>
+        <div><dt>Time</dt><dd data-value="time"></dd></div>
+        <div class="score"><dt>Score</dt><dd data-value="score"></dd></div>
+      </dl>
+      <button id="again" type="button">Play again</button>
+    </section>
     <div id="help">Arrows or WASD to drive · Space to brake · Down at speed to handbrake turn · R restart · P pause · T tuning</div>
     <script type="module" src="/src/main.ts"></script>
   </body>

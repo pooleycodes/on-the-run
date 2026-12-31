@@ -8,6 +8,7 @@
 // Havok bodies with plain vertices and triangles. Units are feet, Z is up.
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { chunks, isScene, sceneBlocks } from './director-file.mjs';
 
 const input = process.argv[2];
 if (!input) {
@@ -17,29 +18,10 @@ if (!input) {
 const OUT = new URL('../public/assets/city.json', import.meta.url);
 const file = readFileSync(input);
 
-// --- container ---------------------------------------------------------------
-
-function* chunks(buf) {
-  const map = buf.indexOf('pamm', 0, 'latin1');
-  const base = map + 8;
-  const headerLength = buf.readUInt16LE(base);
-  const entryLength = buf.readUInt16LE(base + 2);
-  const used = buf.readInt32LE(base + 8);
-  for (let i = 0; i < used; i++) {
-    const e = base + headerLength + i * entryLength;
-    const id = buf.toString('latin1', e, e + 4).split('').reverse().join('');
-    const length = buf.readInt32LE(e + 4);
-    const start = buf.readInt32LE(e + 8) + 8;
-    yield { id, data: buf.subarray(start, start + length) };
-  }
-}
-
 let scene, havok, config;
 for (const { id, data } of chunks(file)) {
-  if (id === 'XMED') {
-    if (data.toString('latin1', 0, 4) === '3DEM' && data.length > (scene?.length ?? 0)) scene = data;
-    if (data.subarray(0, 40).includes('MAX_exported_world')) havok = data;
-  }
+  if (isScene({ id, data }) && data.length > (scene?.length ?? 0)) scene = data;
+  if (id === 'XMED' && data.subarray(0, 40).includes('MAX_exported_world')) havok = data;
   if (id === 'STXT' && data.includes('zoneList')) config = data.toString('latin1');
 }
 if (!scene || !havok || !config) throw new Error('Not the file we expected: scene, physics or config is missing');
@@ -50,12 +32,8 @@ const KINDS = { 0xffffff70: 'group', 0xffffff71: 'light', 0xffffff72: 'model', 0
 
 function readNodes(buf) {
   const nodes = new Map();
-  let p = buf.indexOf('IFX\0', 0, 'latin1');
-  while (p + 8 <= buf.length) {
-    const kind = KINDS[buf.readUInt32LE(p)];
-    const size = buf.readUInt32LE(p + 4);
-    const d = buf.subarray(p + 8, p + 8 + size);
-    p += 8 + ((size + 3) & ~3);
+  for (const { type, data: d } of sceneBlocks(buf)) {
+    const kind = KINDS[type];
     if (!kind) continue;
     let q = 0;
     const text = () => {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Quaternion, Vector3 } from 'three';
 import { expect, test } from 'vitest';
+import { FUEL_MAX } from '../src/sim/constants';
 import { loadGame } from './load-city';
 
 /** Two laps and the final stretch, recorded from a real run of the original's route. */
@@ -19,6 +20,8 @@ test('the whole route is drivable without dropping out of the city', async () =>
   let longestDrop = 0;
 
   for (let frame = 0; frame < 20_000 && next < route.length; frame++) {
+    // This is about the city, and the driver is too slow to make the fuel last.
+    game.run.fuel = FUEL_MAX;
     const [x, y] = route[next];
     const to = new Vector3(x - car.position.x, y - car.position.y, 0);
     if (to.length() < 12) {

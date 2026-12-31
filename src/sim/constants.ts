@@ -61,3 +61,25 @@ export const chase = {
   near: 1,
   far: 1000,
 };
+
+/** Fuel and bodywork (the original's settings text). */
+export const FUEL_MAX = 4000;
+export const BODY_MAX = 100;
+export const FUEL_PICKUP = 500;
+export const REPAIR_PICKUP = 40;
+
+/** Damage points. The first two are per metre per second of impact speed. */
+export const DAMAGE = { rival: 2, obstacle: 0.2, landing: 1, flip: 12 };
+/** Impacts slower than this, in metres per second, are ignored. */
+export const MIN_IMPACT = 1;
+/** Falling slower than this onto the ground, in feet per second, does no damage. */
+export const SAFE_FALL = 8;
+export const METRES_PER_FOOT = 0.3048;
+
+/** Pickups float this far above their recorded spot (Bonus.ls). */
+export const PICKUP_HEIGHT = 1.5;
+/**
+ * The original tests a sphere around the car, 2.2 ft in radius, against one around the
+ * pickup. The pickup's size is in a mesh format we cannot read, so 1.8 ft is an estimate.
+ */
+export const PICKUP_REACH = 2.2 + 1.8;

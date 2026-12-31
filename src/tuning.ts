@@ -17,6 +17,7 @@ export function createTuningPanel(collisionView: Object3D): GUI {
   gui.add(handling, 'kerbHop', 0, 60, 1).name('kerb hop');
   gui.add(collisionView, 'visible').name('show collisions');
   gui.add({ reset: () => gui.reset() }, 'reset').name('back to original');
+  gui.domElement.style.top = '130px'; // below the gauge
   gui.hide();
   return gui;
 }

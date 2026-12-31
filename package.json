@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "assets:physics": "node tools/extract-physics.mjs",
+    "assets:pictures": "node tools/extract-pictures.mjs",
     "assets:models": "node tools/compress-models.mjs"
   },
   "dependencies": {

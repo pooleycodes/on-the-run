@@ -1,9 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { AmbientLight, DirectionalLight, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
+import { AmbientLight, DirectionalLight, PerspectiveCamera, Quaternion, Scene, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Hud } from './hud';
 import { listenToKeyboard } from './input';
 import { BlobShadow } from './render/blob-shadow';
 import { MaterialSet, buildCity, buildCollisionView, fitCar } from './render/city-scene';
+import { PickupView } from './render/pickup-view';
+import { PlayerModel } from './render/player-model';
 import { PLAYER, type CityData } from './sim/city-data';
 import { FRAMES_PER_SECOND, chase } from './sim/constants';
 import { Game } from './sim/game';
@@ -14,7 +17,9 @@ const FRAME = 1 / FRAMES_PER_SECOND;
 /** After a stall, drop time instead of trying to catch up. */
 const MAX_CATCH_UP = 0.25;
 
-const status = document.querySelector<HTMLElement>('#status')!;
+/** Seconds between the run ending and the results. A wreck fades out in that time. */
+const RESULTS_DELAY = 1.5;
+
 const readout = document.querySelector<HTMLElement>('#readout')!;
 
 /** Two poses to blend between, since the game runs slower than the display. */
@@ -44,15 +49,21 @@ class Blend {
 
 async function start() {
   const loader = new GLTFLoader();
-  const [data, world, cars] = await Promise.all([
+  const picture = (name: string) => new TextureLoader().loadAsync(`assets/${name}.webp`);
+  const [data, world, cars, fuelCard, repairCard, ...damagedSkins] = await Promise.all([
     fetch('assets/city.json').then((r) => {
       if (!r.ok) throw new Error(`city.json: ${r.status}`);
       return r.json() as Promise<CityData>;
     }),
     loader.loadAsync('assets/world.glb'),
     loader.loadAsync('assets/cars.glb'),
-    RAPIER.init(),
+    picture('pickup-fuel'),
+    picture('pickup-repair'),
+    picture('car-damage-1'),
+    picture('car-damage-2'),
+    picture('car-damage-3'),
   ]);
+  await RAPIER.init();
 
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -77,19 +88,24 @@ async function start() {
   const city = buildCity(world.scene, cars.scene, data, anisotropy);
   scene.add(city.root, city.sky, ...city.props.values());
 
-  const carModel = fitCar(
-    cars.scene.getObjectByName(PLAYER)!,
-    data.bodies.find((b) => b.name === PLAYER)!,
-    new MaterialSet(anisotropy),
+  const player = new PlayerModel(
+    fitCar(
+      cars.scene.getObjectByName(PLAYER)!,
+      data.bodies.find((b) => b.name === PLAYER)!,
+      new MaterialSet(anisotropy),
+    ),
+    damagedSkins,
   );
   const shadow = new BlobShadow();
-  scene.add(carModel, shadow.mesh);
+  scene.add(player.group, shadow.mesh);
 
   const collisionView = buildCollisionView(data);
   collisionView.visible = false;
   scene.add(collisionView);
 
   const game = new Game(data, city.surfaces);
+  const pickups = new PickupView(game.pickups, { fuel: fuelCard, repair: repairCard });
+  scene.add(...pickups.meshes);
   const car = new Blend();
   const eye = new Blend();
   const target = new Blend();
@@ -108,21 +124,33 @@ async function start() {
   };
 
   let paused = false;
+  let endedFor = 0;
   let shownZone = 0;
+  const setPaused = (value: boolean) => {
+    paused = value;
+    hud.say(paused ? 'Paused' : '');
+  };
+  const restart = () => {
+    game.reset();
+    endedFor = 0;
+    setPaused(false);
+    hud.hideResults();
+    placeProps(true);
+    record();
+    record(); // twice, so nothing glides back from where it was
+  };
+  const hud = new Hud(restart);
   const tuning = createTuningPanel(collisionView);
   const controls = listenToKeyboard({
-    KeyR: () => game.reset(),
+    KeyR: restart,
     KeyT: () => tuning.show(tuning._hidden),
     KeyP: () => {
-      paused = !paused;
-      status.textContent = paused ? 'Paused' : '';
+      if (!game.run.ending) setPaused(!paused);
     },
   });
 
-  placeProps(true);
-  record();
-  record();
-  status.textContent = '';
+  restart();
+  document.querySelector<HTMLElement>('#hud')!.hidden = false;
 
   let last = performance.now();
   let owed = 0;
@@ -134,6 +162,8 @@ async function start() {
     frameTime += (elapsed - frameTime) * 0.05;
 
     if (!paused) owed = Math.min(owed + elapsed, MAX_CATCH_UP);
+    if (game.run.ending) endedFor += elapsed;
+    if (endedFor > RESULTS_DELAY) hud.showResults(game.run, game.pickups);
     while (owed >= FRAME) {
       game.frame(controls);
       record();
@@ -150,16 +180,23 @@ async function start() {
     car.at(t);
     eye.at(t);
     target.at(t);
-    carModel.position.copy(car.position);
-    carModel.quaternion.copy(car.rotation);
+    player.group.position.copy(car.position);
+    player.group.quaternion.copy(car.rotation);
+    player.setSkin(game.run.skin);
+    const wrecked = game.run.ending === 'wrecked';
+    player.setOpacity(wrecked ? Math.max(1 - endedFor / RESULTS_DELAY, 0) : 1);
     shadow.update(game.car, car.position, car.rotation);
+    if (wrecked) shadow.mesh.visible = false;
+    if (!paused) pickups.update(now / 1000);
     camera.position.copy(eye.position);
     camera.lookAt(target.position);
     city.sky.position.set(eye.position.x - skyCentre.x, eye.position.y - skyCentre.y, 0);
     renderer.render(scene, camera);
 
-    const mph = Math.round(Math.abs(game.car.speed) * 2);
-    readout.textContent = `${mph} mph   zone ${game.city.zone}   ${Math.round(1 / frameTime)} fps   ${renderer.info.render.calls} draws`;
+    hud.update(game.run);
+    const mph = `${Math.round(Math.abs(game.car.speed) * 2)} mph`;
+    const details = `zone ${game.city.zone} · ${Math.round(1 / frameTime)} fps · ${renderer.info.render.calls} draws`;
+    readout.textContent = tuning._hidden ? mph : `${mph}\n${details}`;
   });
 
   // Lets automated checks drive the car and read its state.
@@ -171,5 +208,5 @@ const skyCentre = new Vector3(-21.5, -2306.9, 0);
 
 start().catch((error: unknown) => {
   console.error(error);
-  status.textContent = 'The game could not start. Reload the page to try again.';
+  document.querySelector('#message')!.textContent = 'The game could not start. Reload the page to try again.';
 });

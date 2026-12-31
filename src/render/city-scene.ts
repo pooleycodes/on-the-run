@@ -142,6 +142,7 @@ export class MaterialSet {
     const material = unlit
       ? new MeshBasicMaterial(options)
       : new MeshLambertMaterial({ ...options, flatShading: true });
+    material.name = source.name;
     this.made.set(key, material);
     return material;
   }
