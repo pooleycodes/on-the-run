@@ -4,7 +4,7 @@
 // so a zone costs a handful of draw calls instead of one per building.
 
 import {
-  BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial,
+  BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Quaternion, Vector3, type Material, type MeshStandardMaterial, type Object3D, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,6 +13,20 @@ import { ACTORS, cityBodies, cleanName, zoneLookup, type BodyData, type CityData
 /** The converted models are at a tenth of game scale, with Y up. */
 const TO_WORLD = new Matrix4().makeRotationX(Math.PI / 2).scale(new Vector3(10, 10, 10));
 const SKY = 'cielo';
+
+/**
+ * The original drew the city from one side only, so a wall is not there when seen from behind.
+ * The tunnel to the start relies on that: the outside of its mouth hangs across the exit.
+ * These are the exceptions. The original marked trees, fences, wagons, the church and some of
+ * the skyline as two-sided. The bridge and the canal road have holes without it.
+ */
+const TWO_SIDED =
+  /^(ChiomaAlbero|_?Staccionata|GraficaStaccionata|VagoneMerci|Chiesazz|Murettazz|SkyLine|GraficaStradaCavalcavia|GraficaStradaCanale)/;
+
+/** Signs that the conversion left facing away from the drivers they are for, by object and material. */
+const BACKWARDS_SIGNS = [
+  ['Palazzo50', 'BluSX'], ['Alberi01', 'BluDX.001'], ['_Murazz04', 'BluDX'], ['Ponte02', 'Blu'],
+];
 
 /** Which car model stands in for each parked car. The city file has one of each kind. */
 const PARKED: Record<string, string> = {
@@ -43,8 +57,15 @@ export function buildCity(world: Object3D, cars: Object3D, data: CityData, aniso
   const movable = new Map(cityBodies(data).filter((b) => b.mass > 0).map((b) => [b.name, b]));
 
   const objects = new Map<string, Part[]>();
-  for (const node of world.children) objects.set(cleanName(node.name), partsOf(node, materials, TO_WORLD));
+  for (const node of world.children) {
+    const name = cleanName(node.name);
+    const twoSided = TWO_SIDED.test(name) || name === SKY || movable.has(name) || ACTORS.has(name);
+    objects.set(name, partsOf(node, materials, TO_WORLD, false, twoSided));
+  }
   addMissingHouse(objects, data);
+  for (const [name, material] of BACKWARDS_SIGNS) {
+    for (const part of objects.get(name) ?? []) if (part.material.name === material) turnRound(part.geometry);
+  }
 
   // Movable things leave the static city and follow their physics body instead.
   const props = new Map<string, Group>();
@@ -168,13 +189,13 @@ export class MaterialSet {
 
   constructor(private anisotropy: number) {}
 
-  get(source: MeshStandardMaterial, unlit: boolean): Material {
-    const key = `${source.uuid}/${unlit}`;
+  get(source: MeshStandardMaterial, unlit: boolean, twoSided: boolean): Material {
+    const key = `${source.uuid}/${unlit}/${twoSided}`;
     const existing = this.made.get(key);
     if (existing) return existing;
     const map: Texture | null = source.map;
     if (map) map.anisotropy = this.anisotropy;
-    const options = { map, color: source.color, side: DoubleSide, alphaTest: 0.5 };
+    const options = { map, color: source.color, side: twoSided ? DoubleSide : FrontSide, alphaTest: 0.5 };
     const material = unlit
       ? new MeshBasicMaterial(options)
       : new MeshLambertMaterial({ ...options, flatShading: true });
@@ -185,7 +206,7 @@ export class MaterialSet {
 }
 
 /** The meshes under a node, baked through `transform`. */
-function partsOf(node: Object3D, materials: MaterialSet, transform: Matrix4, local = false): Part[] {
+function partsOf(node: Object3D, materials: MaterialSet, transform: Matrix4, local = false, twoSided = true): Part[] {
   node.updateMatrixWorld(true);
   const undo = local ? node.matrixWorld.clone().invert() : new Matrix4();
   const unlit = /^(cielo|skyline)/i.test(node.name);
@@ -207,9 +228,27 @@ function partsOf(node: Object3D, materials: MaterialSet, transform: Matrix4, loc
     plain.setIndex(source.index);
     const geometry = plain.index ? plain.toNonIndexed() : plain;
     geometry.applyMatrix4(new Matrix4().multiplyMatrices(transform, undo).multiply(child.matrixWorld));
-    parts.push({ geometry, material: materials.get(child.material as MeshStandardMaterial, unlit) });
+    parts.push({ geometry, material: materials.get(child.material as MeshStandardMaterial, unlit, twoSided) });
   });
   return parts;
+}
+
+/** Makes a flat sign readable from its other side. */
+function turnRound(geometry: BufferGeometry) {
+  const position = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  const across = Array.from({ length: uv.count }, (_, i) => uv.getX(i));
+  const span = Math.min(...across) + Math.max(...across);
+  for (let i = 0; i < uv.count; i++) uv.setX(i, span - uv.getX(i));
+  // Swapping two corners of each triangle makes it face the other way.
+  for (const { array, itemSize } of [position, uv]) {
+    for (let i = 0; i < position.count; i += 3) {
+      for (let k = 0; k < itemSize; k++) {
+        const [a, b] = [(i + 1) * itemSize + k, (i + 2) * itemSize + k];
+        [array[a], array[b]] = [array[b], array[a]];
+      }
+    }
+  }
 }
 
 function group(parts: Part[], transform = new Matrix4()): Group {
