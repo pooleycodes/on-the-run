@@ -139,3 +139,17 @@ test('a hard landing on the street does damage, and so does a tunnel wall', () =
   drive(25, { forward: true, left: true });
   expect(game.run.body).toBeLessThan(100);
 });
+
+test('the car sits level on the tunnel floor after hitting the walls', () => {
+  const { car } = game;
+  for (const angle of [-0.5, -0.25, 0.25, 0.5]) {
+    game.reset();
+    game.city.setZone(18);
+    car.place(new Vector3(-450, -1207, -14.9), new Quaternion().setFromAxisAngle(Z, Math.PI + angle));
+    drive(50, { forward: true });
+    drive(20, { backward: true });
+    drive(30, { forward: true, left: angle < 0, right: angle > 0 });
+    drive(40);
+    expect(new Vector3(0, 0, 1).applyQuaternion(car.rotation).z).toBeGreaterThan(0.995); // within 6 degrees
+  }
+});

@@ -22,6 +22,7 @@ const ANYTHING_MOVABLE = MOVABLE | PLAYER_CAR;
 
 /** The floor of the tunnel and the canal: a box 3000 feet wide. */
 const FLOOR = 'HavocPlane01';
+const FLOOR_TILE = 100;
 /**
  * Rapier loses precision on convex shapes wider than this, in feet, and now and then reports
  * flat ground as a wall. That throws cars about, so such bodies need another kind of shape.
@@ -72,11 +73,34 @@ function speedAlong({ linear, angular, centre }: Motion, point: Vec, direction: 
   );
 }
 
-/** An endless flat surface level with the top of a body. */
+/**
+ * The flat top of a wide body, cut into tiles. An endless plane would be simpler, but Rapier
+ * only checks a few points against one, and a car that hits a wall settles with a wheel in it.
+ */
 function floorOf(body: BodyData) {
+  const reach = Math.max(...body.vertices);
   const top = Math.max(...body.vertices.filter((_, i) => i % 3 === 2));
-  return new RAPIER.ColliderDesc(new RAPIER.HalfSpace({ x: 0, y: 0, z: 1 })).setTranslation(0, 0, top);
+  const tiles = Math.ceil((2 * reach) / FLOOR_TILE);
+  const vertices: number[] = [];
+  const triangles: number[] = [];
+  for (let row = 0; row <= tiles; row++) {
+    for (let column = 0; column <= tiles; column++) {
+      vertices.push(column * FLOOR_TILE - reach, row * FLOOR_TILE - reach, top);
+      if (row === tiles || column === tiles) continue;
+      const near = row * (tiles + 1) + column;
+      const far = near + tiles + 1;
+      triangles.push(near, near + 1, far + 1, near, far + 1, far);
+    }
+  }
+  return meshOf(vertices, triangles);
 }
+
+const meshOf = (vertices: number[], triangles: number[]) =>
+  RAPIER.ColliderDesc.trimesh(
+    new Float32Array(vertices),
+    new Uint32Array(triangles),
+    RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES, // no snagging on seams between triangles
+  );
 
 /** Longest side of a body's bounding box. */
 function widthOf({ vertices }: BodyData) {
@@ -137,15 +161,11 @@ export class CityWorld {
         .setRotation({ x: i, y: j, z: k, w }),
     );
 
-    const vertices = new Float32Array(body.vertices);
+    const isHull = moves || (body.convex && widthOf(body) < TOO_WIDE);
     const desc =
       (body.name === FLOOR ? floorOf(body) : null) ??
-      (moves || (body.convex && widthOf(body) < TOO_WIDE) ? RAPIER.ColliderDesc.convexHull(vertices) : null) ??
-      RAPIER.ColliderDesc.trimesh(
-        vertices,
-        new Uint32Array(body.triangles),
-        RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES, // no snagging on seams between triangles
-      );
+      (isHull ? RAPIER.ColliderDesc.convexHull(new Float32Array(body.vertices)) : null) ??
+      meshOf(body.vertices, body.triangles);
     desc
       .setFriction(body.friction)
       .setRestitution(body.restitution)
