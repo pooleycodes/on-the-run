@@ -11,7 +11,8 @@
     "test": "vitest run",
     "assets:physics": "node tools/extract-physics.mjs",
     "assets:pictures": "node tools/extract-pictures.mjs",
-    "assets:models": "node tools/compress-models.mjs"
+    "assets:models": "node tools/compress-models.mjs",
+    "assets:sounds": "node tools/compress-sounds.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

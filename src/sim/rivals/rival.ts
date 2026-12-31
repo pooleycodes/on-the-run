@@ -97,6 +97,13 @@ export abstract class Rival {
     return !this.inGarage && this.height < Infinity;
   }
 
+  /** What the driver is up to, for the engine sound. */
+  get doing(): 'air' | 'brake' | 'forward' | 'reverse' | 'nothing' {
+    if (this.height >= this.handling.maxHeight) return 'air';
+    if (this.braking) return 'brake';
+    return this.throttle > 0 ? 'forward' : this.throttle < 0 ? 'reverse' : 'nothing';
+  }
+
   reset() {
     this.now = this.moodSince = this.lastThought = 0;
     this.lastImpact = { building: -Infinity, player: -Infinity };

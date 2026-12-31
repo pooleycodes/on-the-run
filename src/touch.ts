@@ -1,4 +1,4 @@
-// On-screen controls for phones and tablets: a thumb stick, a brake, pause and restart.
+// On-screen controls for phones and tablets: a thumb stick, a brake, pause, restart and sound.
 
 import type { Controls } from './sim/player-car';
 
@@ -18,7 +18,7 @@ export function readStick(x: number, y: number): Pick<Controls, 'forward' | 'bac
 }
 
 /** Shows the touch controls when they are needed and feeds them into `controls`. */
-export function listenToTouch(controls: Controls, actions: { pause(): void; restart(): void }) {
+export function listenToTouch(controls: Controls, actions: { pause(): void; restart(): void; mute(): void }) {
   const zone = find('#stick-zone');
   const stick = find('#stick');
   const knob = find('#knob');
@@ -74,6 +74,7 @@ export function listenToTouch(controls: Controls, actions: { pause(): void; rest
   }
   find('#pause').addEventListener('click', actions.pause);
   find('#restart').addEventListener('click', actions.restart);
+  find('#mute').addEventListener('click', actions.mute);
   // A long press would otherwise open the browser's menu.
   addEventListener('contextmenu', (event) => {
     if (document.body.classList.contains('touch')) event.preventDefault();

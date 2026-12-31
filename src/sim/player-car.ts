@@ -37,7 +37,13 @@ export class PlayerCar {
   height = Infinity;
   /** Forward speed in feet per second of game time. */
   speed = 0;
+  /** Sideways speed. */
+  slide = 0;
+  /** A handbrake turn. */
   sliding = false;
+  /** 1 forwards, -1 backwards, 0 off. */
+  throttle = 0;
+  braking = false;
   /** Speed along the car's own roof direction. Negative while falling. */
   climb = 0;
 
@@ -78,6 +84,10 @@ export class PlayerCar {
 
   get isFlipped() {
     return this.flippedFor > 0;
+  }
+
+  get airborne() {
+    return this.height >= handling.maxHeight;
   }
 
   get isRecovering() {
@@ -163,7 +173,9 @@ export class PlayerCar {
 
     this.speed = velocity.dot(forward);
     this.climb = velocity.dot(up);
-    const slide = velocity.dot(right);
+    this.slide = velocity.dot(right);
+    this.throttle = throttle;
+    this.braking = input.brake;
     const share = Math.min(Math.abs(this.speed) / h.maxSpeed, 1);
     const grip = this.ground === 'air' ? 0 : h.grip;
 
@@ -173,7 +185,7 @@ export class PlayerCar {
     if (this.ground !== this.lastGround) impulse.addScaledVector(up, h.kerbHop * share);
 
     this.sliding = false;
-    if (this.height < h.maxHeight) {
+    if (!this.airborne) {
       this.sliding = throttle < 0 && this.speed > h.handbrakeSpeed;
 
       if (throttle > 0) impulse.addScaledVector(forward, (h.maxSpeed - this.speed) * h.acceleration * grip);
@@ -197,7 +209,7 @@ export class PlayerCar {
           torque.addScaledVector(up, steer * h.turn * (throttle < 0 ? -1 : 1));
         }
       }
-      if (!input.brake && !this.sliding) impulse.addScaledVector(right, -slide * grip);
+      if (!input.brake && !this.sliding) impulse.addScaledVector(right, -this.slide * grip);
       if (!canTurn || steer === 0) torque.addScaledVector(up, -yaw * h.turnReturn);
       if (velocity.length() > h.minSpeed) impulse.addScaledVector(velocity, -h.drag);
     }

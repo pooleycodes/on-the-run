@@ -12,8 +12,8 @@ npm test         # drives the car through the city without a browser
 npm run build    # production files in dist/
 ```
 
-Arrows or WASD drive, Space brakes, Down at speed is the handbrake. R restarts, P pauses and T opens the
-handling sliders.
+Arrows or WASD drive, Space brakes, Down at speed is the handbrake. R restarts, P pauses, M turns the sound
+off and T opens the handling sliders.
 
 On a phone or tablet, a thumb stick replaces the keys. Push it to drive and steer, pull it down to reverse, or at
 speed to handbrake turn. It shows up on any touch screen at the first touch, and a key press hides it again.
@@ -29,7 +29,8 @@ GitHub repo under Settings > Pages by setting the source to GitHub Actions.
 - [x] 2. Core loop: fuel, damage, pickups, HUD, restart
 - [x] 3. Enemies: the van, the ramming jeep, the ambush jeep
 - [x] 4. Story: traffic light, level crossings, train, truck, endings
-- [ ] 5. Finish: sound, particles, original screens, gamepad, smaller download
+- [x] 5a. Sound and a smaller download
+- [ ] 5b. Finish: particles, original screens, gamepad
 
 ## How it is put together
 
@@ -37,6 +38,8 @@ GitHub repo under Settings > Pages by setting the source to GitHub Actions.
 - `src/sim/run.ts` holds the rules: fuel, damage, score and how a run ends.
 - `src/sim/story.ts` runs the story from the red light to the last train.
 - `src/sim/rivals/` is how the other cars think. `rival.ts` holds what they share.
+- `src/audio/` plays the original recordings. It watches the game and never changes it. `engine-sound.ts` picks the
+  gear you hear.
 - `src/render/` draws it. The display blends between game frames.
 - `public/assets/city.json` comes straight from the original game file: 287 collision bodies with their mass,
   friction and bounce, plus zones, pickups and cameras.
@@ -83,6 +86,7 @@ git clone https://github.com/ilianmilenov12-max/ffx-runner-skoba.eu
 npm run assets:physics -- ffx_runner/original_files/director/FFXRunner6.dir
 npm run assets:pictures -- ffx_runner/original_files/director/FFXRunner6.dir
 npm run assets:models -- ffx-runner-skoba.eu/assets
+npm run assets:sounds -- ffx_runner/original_files/SFX    # needs macOS
 ```
 
 ## Credits and licence

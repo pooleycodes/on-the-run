@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Quaternion, Scene, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GameSounds } from './audio/game-sounds';
 import { Hud } from './hud';
 import { listenToKeyboard } from './input';
 import { BlobShadow } from './render/blob-shadow';
@@ -50,8 +51,10 @@ class Blend {
 }
 
 async function start() {
+  const sounds = new GameSounds();
   const loader = new GLTFLoader();
   const picture = (name: string) => new TextureLoader().loadAsync(`assets/${name}.webp`);
+  const physics = RAPIER.init(); // loads alongside the city
   const [data, world, cars, fuelCard, repairCard, ...damagedSkins] = await Promise.all([
     fetch('assets/city.json').then((r) => {
       if (!r.ok) throw new Error(`city.json: ${r.status}`);
@@ -65,7 +68,7 @@ async function start() {
     picture('car-damage-2'),
     picture('car-damage-3'),
   ]);
-  await RAPIER.init();
+  await physics;
 
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -146,9 +149,11 @@ async function start() {
   const setPaused = (value: boolean) => {
     paused = value;
     hud.say(paused ? 'Paused' : '');
+    sounds.setPaused(paused);
   };
   const restart = () => {
     game.reset();
+    sounds.reset();
     endedFor = 0;
     setPaused(false);
     hud.hideResults();
@@ -161,12 +166,20 @@ async function start() {
   const togglePause = () => {
     if (!game.run.ending) setPaused(!paused);
   };
+  const muteButton = document.querySelector('#mute')!;
+  const showMuted = () => muteButton.setAttribute('aria-pressed', String(sounds.isMuted));
+  const mute = () => {
+    sounds.toggleMute();
+    showMuted();
+  };
+  showMuted();
   const controls = listenToKeyboard({
     KeyR: restart,
     KeyT: () => tuning.show(tuning._hidden),
     KeyP: togglePause,
+    KeyM: mute,
   });
-  listenToTouch(controls, { pause: togglePause, restart });
+  listenToTouch(controls, { pause: togglePause, restart, mute });
 
   restart();
   document.querySelector<HTMLElement>('#hud')!.hidden = false;
@@ -186,6 +199,7 @@ async function start() {
     game.camera.aspect = camera.aspect;
     while (owed >= FRAME) {
       game.frame(controls);
+      sounds.frame(game);
       record();
       placeProps(false);
       owed -= FRAME;
@@ -235,7 +249,7 @@ async function start() {
   });
 
   // Lets automated checks drive the car and read its state.
-  if (import.meta.env.DEV) Object.assign(window, { game, controls, renderer, camera });
+  if (import.meta.env.DEV) Object.assign(window, { game, controls, renderer, camera, sounds });
 }
 
 /** The sky box is modelled around this point and follows the camera from there. */
