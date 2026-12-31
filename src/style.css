@@ -1,0 +1,9 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8fb4d6; }
+canvas { display: block; }
+#status, #readout, #help {
+  position: fixed; left: 0; right: 0; text-align: center; pointer-events: none;
+  color: #fff; font: 600 14px/1.4 system-ui, sans-serif; text-shadow: 0 1px 3px #000a;
+}
+#status { top: 42%; font-size: 24px; }
+#readout { top: 12px; font-variant-numeric: tabular-nums; white-space: pre; }
+#help { bottom: 14px; font-weight: 500; opacity: 0.9; }
