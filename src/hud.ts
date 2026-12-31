@@ -2,9 +2,16 @@
 
 import { BODY_MAX, FUEL_MAX } from './sim/constants';
 import type { Pickups } from './sim/pickups';
-import type { Run } from './sim/run';
+import type { Ending, Run } from './sim/run';
 
 const find = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+
+const TITLES: Record<Ending, string> = {
+  escaped: 'You got away!',
+  trapped: 'Trapped at the crossing',
+  wrecked: 'Car wrecked',
+  'out of fuel': 'Out of fuel',
+};
 
 /** Below this share a gauge flashes (Overlay.ls). */
 const LOW = 0.2;
@@ -47,7 +54,7 @@ export class Hud {
   }
 
   say(text: string) {
-    this.message.textContent = text;
+    if (this.message.textContent !== text) this.message.textContent = text;
   }
 
   showResults(run: Run, { total }: Pickups) {
@@ -55,7 +62,7 @@ export class Hud {
     const minutes = Math.floor(run.seconds / 60);
     const seconds = String(Math.floor(run.seconds % 60)).padStart(2, '0');
     const values: Record<string, string> = {
-      title: run.ending === 'wrecked' ? 'Car wrecked' : 'Out of fuel',
+      title: TITLES[run.ending!],
       'fuel-left': `${Math.round((run.fuel / FUEL_MAX) * 100)}%`,
       'fuel-found': `${run.collected.fuel} of ${total.fuel}`,
       'body-left': `${Math.round((run.body / BODY_MAX) * 100)}%`,

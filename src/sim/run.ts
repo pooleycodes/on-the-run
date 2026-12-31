@@ -6,7 +6,7 @@ import {
   BODY_MAX, DAMAGE, FRAMES_PER_SECOND, FUEL_MAX, FUEL_PICKUP, REPAIR_PICKUP, SAFE_FALL,
 } from './constants';
 
-export type Ending = 'out of fuel' | 'wrecked';
+export type Ending = 'out of fuel' | 'wrecked' | 'escaped' | 'trapped';
 export type PickupKind = 'fuel' | 'repair';
 
 export class Run {

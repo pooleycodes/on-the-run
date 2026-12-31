@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { cleanName, zoneLookup, type CityData, type Surface } from '../src/sim/city-data';
+import { ACTORS, cleanName, zoneLookup, type CityData, type Surface } from '../src/sim/city-data';
 import { Game } from '../src/sim/game';
 
 const asset = (name: string) => new URL(`../public/assets/${name}`, import.meta.url).pathname;
@@ -15,7 +15,7 @@ async function loadSurfaces(data: CityData): Promise<Surface[]> {
   const surfaces: Surface[] = [];
   for (const node of doc.getRoot().getDefaultScene()!.listChildren()) {
     const name = cleanName(node.getName().replace('.', ''));
-    if (name === 'cielo' || movable.has(name)) continue;
+    if (name === 'cielo' || movable.has(name) || ACTORS.has(name)) continue;
     const m = node.getWorldMatrix();
     for (const primitive of node.getMesh()?.listPrimitives() ?? []) {
       const p = primitive.getAttribute('POSITION')!.getArray()!;
@@ -38,5 +38,7 @@ export function removeRivals(game: Game) {
 export async function loadGame(): Promise<Game> {
   await RAPIER.init();
   const data: CityData = JSON.parse(readFileSync(asset('city.json'), 'utf8'));
-  return new Game(data, await loadSurfaces(data));
+  const game = new Game(data, await loadSurfaces(data));
+  game.story.startDelay = 0; // most tests want to drive straight away
+  return game;
 }

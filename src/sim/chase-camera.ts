@@ -24,7 +24,7 @@ export class ChaseCamera {
     private city: CityWorld,
     private car: PlayerCar,
     /** Vertical field of view in degrees. */
-    private fov: number,
+    readonly fov: number,
   ) {
     this.reset();
   }

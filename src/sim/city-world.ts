@@ -4,7 +4,7 @@
 // ground probing and the camera look at whatever is visible.
 
 import RAPIER from '@dimforge/rapier3d-compat';
-import { cityBodies, type BodyData, type CityData, type Surface } from './city-data';
+import { PLAYER, WALLS, cityBodies, type BodyData, type CityData, type Surface } from './city-data';
 import {
   ANGULAR_DRAG, GRAVITY, LINEAR_DRAG, METRES_PER_FOOT, MIN_IMPACT, SUB_STEPS, TIME_STEP,
 } from './constants';
@@ -15,6 +15,9 @@ const VISIBLE = 4;
 const QUERY = 8;
 /** The only things rival drivers cannot see through: palazzi and casazze. */
 const BUILDING = 16;
+/** The player's car, for the wall that only stops the others. */
+const PLAYER_CAR = 32;
+const ANYTHING_MOVABLE = MOVABLE | PLAYER_CAR;
 const groups = (member: number, collidesWith: number) => (member << 16) | collidesWith;
 
 export interface Vec {
@@ -66,6 +69,7 @@ export class CityWorld {
   zone = 0;
 
   private names = new Map<number, string>();
+  private walls = new Map<keyof typeof WALLS, RAPIER.Collider>();
   private zoneColliders: RAPIER.Collider[][] = [];
   private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 });
 
@@ -79,6 +83,11 @@ export class CityWorld {
     for (const body of cityBodies(data)) {
       const rigid = this.addBody(body);
       if (body.mass > 0) this.movable.set(body.name, rigid);
+    }
+
+    for (const wall of Object.keys(WALLS) as (keyof typeof WALLS)[]) {
+      const body = data.bodies.find((b) => b.name === WALLS[wall])!;
+      this.walls.set(wall, this.addBody({ ...body, mass: 0 }).collider(0));
     }
 
     const ground = this.physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -117,7 +126,11 @@ export class CityWorld {
       .setRestitution(body.restitution)
       .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Multiply)
       .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Multiply)
-      .setCollisionGroups(moves ? groups(MOVABLE, SOLID | MOVABLE | QUERY) : groups(SOLID, MOVABLE));
+      .setCollisionGroups(
+        moves
+          ? groups(body.name === PLAYER ? PLAYER_CAR : MOVABLE, SOLID | ANYTHING_MOVABLE | QUERY)
+          : groups(SOLID, ANYTHING_MOVABLE),
+      );
     if (moves) desc.setMass(body.mass);
     const collider = this.physics.createCollider(desc, rigid);
     this.names.set(collider.handle, body.name);
@@ -166,6 +179,14 @@ export class CityWorld {
     });
   }
 
+  /** Puts up or takes down a wall at a level crossing, as far as the player is concerned. */
+  setWall(wall: keyof typeof WALLS, up: boolean) {
+    const collider = this.walls.get(wall)!;
+    // Rivals can never pass the last crossing, so for them that wall always stands.
+    if (wall === 'last crossing') collider.setCollisionGroups(groups(SOLID, up ? ANYTHING_MOVABLE : MOVABLE));
+    else collider.setEnabled(up);
+  }
+
   /** Puts everything that can move back where it started. */
   reset() {
     for (const body of this.data.bodies) {
@@ -187,7 +208,7 @@ export class CityWorld {
     this.ray.origin = from;
     this.ray.dir = direction;
     const hit = this.physics.castRayAndGetNormal(
-      this.ray, maxDistance, true, undefined, groups(QUERY, VISIBLE | MOVABLE), undefined, ignore,
+      this.ray, maxDistance, true, undefined, groups(QUERY, VISIBLE | ANYTHING_MOVABLE), undefined, ignore,
     );
     if (!hit) return null;
     const distance = hit.timeOfImpact;
@@ -209,7 +230,7 @@ export class CityWorld {
   /** True when a car would fit somewhere without touching anything solid. */
   hasRoom(car: RAPIER.RigidBody, position: Vec, rotation: RAPIER.Rotation) {
     return !this.physics.intersectionWithShape(
-      position, rotation, car.collider(0).shape, undefined, groups(MOVABLE, SOLID | MOVABLE), undefined, car,
+      position, rotation, car.collider(0).shape, undefined, groups(MOVABLE, SOLID | ANYTHING_MOVABLE), undefined, car,
     );
   }
 

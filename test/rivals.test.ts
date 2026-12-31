@@ -29,12 +29,18 @@ beforeAll(async () => {
 });
 beforeEach(() => game.reset());
 
-test('rivals hold still until the player touches the controls', () => {
-  const before = game.rivals.map((r) => r.position.clone());
-  drive(60);
-  game.rivals.forEach((r, i) => expect(r.position.distanceTo(before[i])).toBeLessThan(1));
-  drive(30, { forward: true });
-  expect(game.van.position.distanceTo(before[0])).toBeGreaterThan(5);
+test('nobody moves until the light turns green', () => {
+  game.story.startDelay = 3;
+  const cars = [game.car, ...game.rivals];
+  const before = cars.map((c) => c.position.clone());
+  drive(85, { forward: true });
+  cars.forEach((c, i) => expect(c.position.distanceTo(before[i])).toBeLessThan(1));
+  expect(game.run.fuel).toBe(4000);
+  expect(game.run.frames).toBe(0);
+  drive(35, { forward: true });
+  expect(game.car.position.distanceTo(before[0])).toBeGreaterThan(5);
+  expect(game.van.position.distanceTo(before[1])).toBeGreaterThan(5);
+  game.story.startDelay = 0;
 });
 
 test('the van chases and rams a parked player', () => {
@@ -135,5 +141,4 @@ test('restart puts the rivals back', () => {
   game.reset();
   game.rivals.forEach((r, i) => expect(r.position.distanceTo(start[i])).toBeLessThan(0.01));
   expect([game.van.state, game.ramJeep.state, game.ambushJeep.state]).toEqual(['lost', 'flyover', 'waiting']);
-  expect(game.started).toBe(false);
 });

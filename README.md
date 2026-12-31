@@ -28,13 +28,14 @@ GitHub repo under Settings > Pages by setting the source to GitHub Actions.
 - [x] 1. Drivable city: original collision world, car, chase camera
 - [x] 2. Core loop: fuel, damage, pickups, HUD, restart
 - [x] 3. Enemies: the van, the ramming jeep, the ambush jeep
-- [ ] 4. Story: traffic light, level crossings, train, truck, endings
+- [x] 4. Story: traffic light, level crossings, train, truck, endings
 - [ ] 5. Finish: sound, particles, original screens, gamepad, smaller download
 
 ## How it is put together
 
 - `src/sim/` is the game itself, with no rendering. `game.ts` runs one frame.
 - `src/sim/run.ts` holds the rules: fuel, damage, score and how a run ends.
+- `src/sim/story.ts` runs the story from the red light to the last train.
 - `src/sim/rivals/` is how the other cars think. `rival.ts` holds what they share.
 - `src/render/` draws it. The display blends between game frames.
 - `public/assets/city.json` comes straight from the original game file: 287 collision bodies with their mass,
@@ -56,13 +57,23 @@ The rivals:
 - The first jeep drops off the flyover, then keeps coming from behind the camera to swerve into you.
 - The second jeep waits at nine hiding places along the route, one after another.
 - They only teleport while outside the camera's view. That check ignores buildings, as in the original.
-- They hold still until you first touch the controls. The traffic light will take that over in step 4.
+- None of them can pass the last level crossing, so reaching it is how you get away.
+
+How a run goes:
+
+1. Wait for the green light, then follow the road round to the first level crossing. Its gates shut in front of you.
+2. Go round again. When you come out of the tunnel, a short scene shows the gates opening.
+3. Cross the tracks, get past the truck that pulls out, and carry on along the canal.
+4. The last crossing starts to close as you approach. Get onto the tracks within five seconds and you escape.
+   Miss it and you are trapped.
 
 Deliberate differences from the original: the handbrake steers the way the key points (the original reversed it),
 a flipped car recovers in under a second instead of up to four, a car that ends up under the map is put
-back, and the van gives up sooner when it is stranded in a part of the city that has unloaded.
+back, the van gives up sooner when it is stranded in a part of the city that has unloaded, and the ending uses a closer
+lens. The first crossing also opens if you get home without using the tunnel, where the original left it shut for good.
 
 The pickups' size, reach and spin speed are estimates, because the original stores them in a mesh format we cannot read.
+So are the size of the story's triggers and the first train's timing.
 
 ## Rebuilding the assets
 

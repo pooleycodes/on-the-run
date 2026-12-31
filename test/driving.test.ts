@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, expect, test } from 'vitest';
 import type { Controls } from '../src/sim/player-car';
 import type { Game } from '../src/sim/game';
 import { readStick } from '../src/touch';
-import { loadGame } from './load-city';
+import { loadGame, removeRivals } from './load-city';
 
 const idle: Controls = { forward: false, backward: false, left: false, right: false, brake: false };
 const Z = new Vector3(0, 0, 1);
@@ -19,6 +19,7 @@ const heading = () => {
 
 beforeAll(async () => {
   game = await loadGame();
+  removeRivals(game);
 });
 beforeEach(() => {
   game.reset();

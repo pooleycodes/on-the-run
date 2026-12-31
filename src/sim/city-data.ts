@@ -50,9 +50,11 @@ export function zoneLookup(data: CityData): (name: string) => number {
 
 export const PLAYER = 'AutoPlayer';
 const RIVALS = ['FurgoneCPU', 'JeepCPU01', 'JeepCPU02'];
-/** Left out for now: the level-crossing walls the story controls. */
-const LATER = ['?Ipercubo01', '?Ipercubo02'];
-const NOT_CITY = new Set([PLAYER, ...RIVALS, ...LATER]);
+/** Invisible walls at the level crossings, which the story puts up and takes down. */
+export const WALLS = { 'first crossing': '?Ipercubo01', 'last crossing': '?Ipercubo02' };
+/** Models the story moves: the traffic light, the gates and the train. Nothing can touch them. */
+export const ACTORS = new Set(['semaforo', 'Sbarra01', 'Sbarra02', 'Sbarra03', 'Sbarra04', 'Treno']);
+const NOT_CITY = new Set([PLAYER, ...RIVALS, ...Object.values(WALLS)]);
 
-/** Everything except the cars that drive themselves or are driven. */
+/** Everything except the cars that drive themselves or are driven, and the story's walls. */
 export const cityBodies = (data: CityData) => data.bodies.filter((body) => !NOT_CITY.has(body.name));

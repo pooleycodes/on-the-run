@@ -8,7 +8,7 @@ import {
   MeshLambertMaterial, Quaternion, Vector3, type Material, type MeshStandardMaterial, type Object3D, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cityBodies, cleanName, zoneLookup, type BodyData, type CityData, type Surface } from '../sim/city-data';
+import { ACTORS, cityBodies, cleanName, zoneLookup, type BodyData, type CityData, type Surface } from '../sim/city-data';
 
 /** The converted models are at a tenth of game scale, with Y up. */
 const TO_WORLD = new Matrix4().makeRotationX(Math.PI / 2).scale(new Vector3(10, 10, 10));
@@ -32,6 +32,8 @@ export interface CityScene {
   surfaces: Surface[];
   /** Visible model of every movable body, in that body's own coordinates. */
   props: Map<string, Group>;
+  /** Models the story moves, in their own coordinates. */
+  actors: Map<string, Group>;
   showZones(isVisible: (zone: number) => boolean): void;
 }
 
@@ -54,6 +56,12 @@ export function buildCity(world: Object3D, cars: Object3D, data: CityData, aniso
     if (props.has(name)) continue;
     const model = cars.children.find((c) => c.name === (PARKED[name] ?? name));
     if (model) props.set(name, fitCar(model, body, materials));
+  }
+
+  const actors = new Map<string, Group>();
+  for (const name of ACTORS) {
+    actors.set(name, group(objects.get(name)!, poseOf(data.models[name]).invert()));
+    objects.delete(name);
   }
 
   const sky = group(objects.get(SKY) ?? []);
@@ -92,10 +100,10 @@ export function buildCity(world: Object3D, cars: Object3D, data: CityData, aniso
   }
 
   return {
-    root, sky, surfaces, props,
+    root, sky, surfaces, props, actors,
     showZones(isVisible) {
       for (const [zone, zoneGroup] of zones) zoneGroup.visible = isVisible(zone);
-      for (const [name, prop] of props) prop.visible = isVisible(zoneOf(name));
+      for (const [name, model] of [...props, ...actors]) model.visible = isVisible(zoneOf(name));
     },
   };
 }

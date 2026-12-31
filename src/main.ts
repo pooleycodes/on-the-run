@@ -7,6 +7,7 @@ import { BlobShadow } from './render/blob-shadow';
 import { MaterialSet, buildCity, buildCollisionView, fitCar } from './render/city-scene';
 import { PickupView } from './render/pickup-view';
 import { PlayerModel } from './render/player-model';
+import { StoryView } from './render/story-view';
 import { PLAYER, type CityData } from './sim/city-data';
 import { FRAMES_PER_SECOND, chase } from './sim/constants';
 import { Game } from './sim/game';
@@ -87,7 +88,7 @@ async function start() {
 
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const city = buildCity(world.scene, cars.scene, data, anisotropy);
-  scene.add(city.root, city.sky, ...city.props.values());
+  scene.add(city.root, city.sky, ...city.props.values(), ...city.actors.values());
 
   const carMaterials = new MaterialSet(anisotropy);
   const player = new PlayerModel(
@@ -106,6 +107,7 @@ async function start() {
   scene.add(collisionView);
 
   const game = new Game(data, city.surfaces);
+  const story = new StoryView(city.actors, data);
   const rivals = game.rivals.map((rival) => {
     // The city file has one jeep model for both jeeps.
     const source = cars.scene.getObjectByName(rival.name) ?? cars.scene.getObjectByName('JeepCPU01')!;
@@ -127,11 +129,15 @@ async function start() {
       model.quaternion.copy(body.rotation() as Quaternion);
     }
   };
+  const fov = { from: data.cameras.main.fov, to: data.cameras.main.fov };
   const record = () => {
+    fov.from = fov.to;
+    fov.to = game.view.fov;
+    if (Math.abs(fov.to - fov.from) > 5) fov.from = fov.to; // a cut
     car.push(game.car.position, game.car.rotation);
     for (const { rival, pose } of rivals) pose.push(rival.position, rival.rotation);
-    eye.push(game.camera.position);
-    target.push(game.camera.target);
+    eye.push(game.view.position);
+    target.push(game.view.target);
   };
 
   let paused = false;
@@ -210,12 +216,19 @@ async function start() {
       if (!rival.isVisible) shadow.mesh.visible = false;
     }
     if (!paused) pickups.update(now / 1000);
+    story.update(game.story);
+    const lens = fov.from + (fov.to - fov.from) * t;
+    if (camera.fov !== lens) {
+      camera.fov = lens;
+      camera.updateProjectionMatrix();
+    }
     camera.position.copy(eye.position);
     camera.lookAt(target.position);
     city.sky.position.set(eye.position.x - skyCentre.x, eye.position.y - skyCentre.y, 0);
     renderer.render(scene, camera);
 
     hud.update(game.run);
+    if (!paused) hud.say(game.story.hasStarted ? '' : 'Wait for green');
     const mph = `${Math.round(Math.abs(game.car.speed) * 2)} mph`;
     const details = `zone ${game.city.zone} · ${Math.round(1 / frameTime)} fps · ${renderer.info.render.calls} draws`;
     readout.textContent = tuning._hidden ? mph : `${mph}\n${details}`;
