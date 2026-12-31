@@ -1,7 +1,12 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
-import type { PlayerCar } from '../sim/player-car';
 
 const UP = new Vector3(0, 0, 1);
+
+interface Shaded {
+  height: number;
+  groundPoint: Vector3;
+  groundNormal: Vector3;
+}
 
 /** The soft dark patch under the car. The original used a flat textured quad as well. */
 export class BlobShadow {
@@ -23,8 +28,8 @@ export class BlobShadow {
     );
   }
 
-  update(car: PlayerCar, position: Vector3, rotation: Quaternion) {
-    this.mesh.visible = car.ground !== 'air' && car.height < 12;
+  update(car: Shaded, position: Vector3, rotation: Quaternion) {
+    this.mesh.visible = car.height < 12;
     if (!this.mesh.visible) return;
     const forward = new Vector3(1, 0, 0).applyQuaternion(rotation);
     this.mesh.position.set(position.x, position.y, car.groundPoint.z).addScaledVector(car.groundNormal, 0.06);

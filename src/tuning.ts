@@ -1,6 +1,6 @@
 import GUI from 'lil-gui';
 import type { Object3D } from 'three';
-import { handling } from './sim/constants';
+import { DAMAGE, handling } from './sim/constants';
 
 /** Sliders for adjusting the handling while driving. T shows and hides them. */
 export function createTuningPanel(collisionView: Object3D): GUI {
@@ -15,6 +15,7 @@ export function createTuningPanel(collisionView: Object3D): GUI {
   gui.add(handling, 'maxTurnSpeed', 1, 6, 0.1).name('turn limit');
   gui.add(handling, 'handbrakeTurn', 1, 50, 1).name('handbrake turn');
   gui.add(handling, 'kerbHop', 0, 60, 1).name('kerb hop');
+  gui.add(DAMAGE, 'rival', 0, 4, 0.1).name('rival damage');
   gui.add(collisionView, 'visible').name('show collisions');
   gui.add({ reset: () => gui.reset() }, 'reset').name('back to original');
   gui.domElement.style.top = '130px'; // below the gauge

@@ -48,9 +48,11 @@ export function zoneLookup(data: CityData): (name: string) => number {
   return (name) => zones.get(name) ?? zones.get(name.replace(/\d{3}$/, '')) ?? 0;
 }
 
-/** Bodies left out for now: rival cars and the level-crossing walls the story controls. */
-const LATER = new Set(['JeepCPU01', 'JeepCPU02', 'FurgoneCPU', '?Ipercubo01', '?Ipercubo02']);
 export const PLAYER = 'AutoPlayer';
+const RIVALS = ['FurgoneCPU', 'JeepCPU01', 'JeepCPU02'];
+/** Left out for now: the level-crossing walls the story controls. */
+const LATER = ['?Ipercubo01', '?Ipercubo02'];
+const NOT_CITY = new Set([PLAYER, ...RIVALS, ...LATER]);
 
-export const cityBodies = (data: CityData) =>
-  data.bodies.filter((body) => body.name !== PLAYER && !LATER.has(body.name));
+/** Everything except the cars that drive themselves or are driven. */
+export const cityBodies = (data: CityData) => data.bodies.filter((body) => !NOT_CITY.has(body.name));

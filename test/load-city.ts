@@ -30,6 +30,11 @@ async function loadSurfaces(data: CityData): Promise<Surface[]> {
   return surfaces;
 }
 
+/** Takes the rivals out, for tests that are about something else. */
+export function removeRivals(game: Game) {
+  for (const { body } of game.rivals.splice(0)) body.setEnabled(false);
+}
+
 export async function loadGame(): Promise<Game> {
   await RAPIER.init();
   const data: CityData = JSON.parse(readFileSync(asset('city.json'), 'utf8'));

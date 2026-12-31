@@ -24,7 +24,7 @@ GitHub repo under Settings > Pages by setting the source to GitHub Actions.
 
 - [x] 1. Drivable city: original collision world, car, chase camera
 - [x] 2. Core loop: fuel, damage, pickups, HUD, restart
-- [ ] 3. Enemies: the chaser, the ambusher, the trail follower
+- [x] 3. Enemies: the van, the ramming jeep, the ambush jeep
 - [ ] 4. Story: traffic light, level crossings, train, truck, endings
 - [ ] 5. Finish: sound, particles, original screens, touch and gamepad, smaller download
 
@@ -32,6 +32,7 @@ GitHub repo under Settings > Pages by setting the source to GitHub Actions.
 
 - `src/sim/` is the game itself, with no rendering. `game.ts` runs one frame.
 - `src/sim/run.ts` holds the rules: fuel, damage, score and how a run ends.
+- `src/sim/rivals/` is how the other cars think. `rival.ts` holds what they share.
 - `src/render/` draws it. The display blends between game frames.
 - `public/assets/city.json` comes straight from the original game file: 287 collision bodies with their mass,
   friction and bounce, plus zones, pickups and cameras.
@@ -46,8 +47,17 @@ Things worth knowing before changing the simulation:
   points of 100 per metre per second of impact, rival cars 2, and each flip 12.
 - Cars collide with the original's hidden collision bodies. Ground checks and the camera use the visible city.
 
+The rivals:
+
+- The van follows you everywhere. If it loses you, it reappears on your trail just out of view.
+- The first jeep drops off the flyover, then keeps coming from behind the camera to swerve into you.
+- The second jeep waits at nine hiding places along the route, one after another.
+- They only teleport while outside the camera's view. That check ignores buildings, as in the original.
+- They hold still until you first touch the controls. The traffic light will take that over in step 4.
+
 Deliberate differences from the original: the handbrake steers the way the key points (the original reversed it),
-a flipped car recovers in under a second instead of up to four, and a car that ends up under the map is put back.
+a flipped car recovers in under a second instead of up to four, a car that ends up under the map is put
+back, and the van gives up sooner when it is stranded in a part of the city that has unloaded.
 
 The pickups' size, reach and spin speed are estimates, because the original stores them in a mesh format we cannot read.
 

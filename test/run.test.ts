@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import type { Game } from '../src/sim/game';
 import type { Controls } from '../src/sim/player-car';
 import { Run } from '../src/sim/run';
-import { loadGame } from './load-city';
+import { loadGame, removeRivals } from './load-city';
 
 describe('rules', () => {
   const hit = (run: Run, name: string, speed: number, climb = 0, upsideDown = false) =>
@@ -69,6 +69,7 @@ describe('in the city', () => {
 
   beforeAll(async () => {
     game = await loadGame();
+    removeRivals(game);
   });
   beforeEach(() => {
     game.reset();

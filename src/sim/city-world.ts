@@ -13,6 +13,8 @@ const SOLID = 1;
 const MOVABLE = 2;
 const VISIBLE = 4;
 const QUERY = 8;
+/** The only things rival drivers cannot see through: palazzi and casazze. */
+const BUILDING = 16;
 const groups = (member: number, collidesWith: number) => (member << 16) | collidesWith;
 
 export interface Vec {
@@ -83,7 +85,7 @@ export class CityWorld {
     this.zoneColliders = data.zones.map(() => []);
     for (const surface of surfaces) {
       const desc = RAPIER.ColliderDesc.trimesh(surface.vertices, surface.indices)
-        .setCollisionGroups(groups(VISIBLE, QUERY));
+        .setCollisionGroups(groups(/azz/i.test(surface.name) ? VISIBLE | BUILDING : VISIBLE, QUERY));
       const collider = this.physics.createCollider(desc, ground);
       this.names.set(collider.handle, surface.name);
       if (surface.zone > 0) this.zoneColliders[surface.zone - 1].push(collider);
@@ -129,21 +131,22 @@ export class CityWorld {
     return rigid;
   }
 
-  /** Advances one game frame and lists what `body` ran into, in order. */
-  step(body: RAPIER.RigidBody): Impact[] {
-    const impacts: Impact[] = [];
-    // Speeds have to be read before each step, because the step is what stops the car.
-    const others = new Map<number, Motion>();
-    for (const other of this.movable.values()) if (!other.isSleeping()) others.set(other.handle, motionOf(other));
+  /** Advances one game frame and lists what each car ran into, in order. */
+  step(cars: RAPIER.RigidBody[]): Impact[][] {
+    const impacts: Impact[][] = cars.map(() => []);
+    const moving = [...cars, ...this.movable.values()].filter((body) => body.isEnabled() && !body.isSleeping());
     for (let i = 0; i < SUB_STEPS; i++) {
-      const before = motionOf(body);
+      // Speeds have to be read before each step, because the step is what stops the cars.
+      const motions = new Map(moving.map((body) => [body.handle, motionOf(body)]));
       this.physics.step();
-      this.findImpacts(body, before, others, impacts);
+      cars.forEach((car, c) => this.findImpacts(car, motions, impacts[c]));
     }
     return impacts;
   }
 
-  private findImpacts(body: RAPIER.RigidBody, before: Motion, others: Map<number, Motion>, impacts: Impact[]) {
+  private findImpacts(body: RAPIER.RigidBody, motions: Map<number, Motion>, impacts: Impact[]) {
+    const before = motions.get(body.handle);
+    if (!before) return;
     const collider = body.collider(0);
     this.physics.contactPairsWith(collider, (other) => {
       const otherBody = other.parent()!;
@@ -153,7 +156,7 @@ export class CityWorld {
         for (let i = 0; i < manifold.numSolverContacts(); i++) {
           const point = manifold.solverContactPoint(i);
           if (!point) continue;
-          const motion = others.get(otherBody.handle);
+          const motion = motions.get(otherBody.handle);
           const closing = speedAlong(before, point, normal) - (motion ? speedAlong(motion, point, normal) : 0);
           fastest = Math.max(fastest, Math.abs(closing));
         }
@@ -194,6 +197,20 @@ export class CityWorld {
       point: this.ray.pointAt(distance),
       normal: hit.normal,
     };
+  }
+
+  /** True when no building stands between two points. */
+  isClear(from: Vec, to: Vec) {
+    this.ray.origin = from;
+    this.ray.dir = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    return !this.physics.castRay(this.ray, 1, true, undefined, groups(QUERY, BUILDING));
+  }
+
+  /** True when a car would fit somewhere without touching anything solid. */
+  hasRoom(car: RAPIER.RigidBody, position: Vec, rotation: RAPIER.Rotation) {
+    return !this.physics.intersectionWithShape(
+      position, rotation, car.collider(0).shape, undefined, groups(MOVABLE, SOLID | MOVABLE), undefined, car,
+    );
   }
 
   isZoneVisible(zone: number) {

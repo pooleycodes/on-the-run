@@ -88,11 +88,12 @@ async function start() {
   const city = buildCity(world.scene, cars.scene, data, anisotropy);
   scene.add(city.root, city.sky, ...city.props.values());
 
+  const carMaterials = new MaterialSet(anisotropy);
   const player = new PlayerModel(
     fitCar(
       cars.scene.getObjectByName(PLAYER)!,
       data.bodies.find((b) => b.name === PLAYER)!,
-      new MaterialSet(anisotropy),
+      carMaterials,
     ),
     damagedSkins,
   );
@@ -104,6 +105,14 @@ async function start() {
   scene.add(collisionView);
 
   const game = new Game(data, city.surfaces);
+  const rivals = game.rivals.map((rival) => {
+    // The city file has one jeep model for both jeeps.
+    const source = cars.scene.getObjectByName(rival.name) ?? cars.scene.getObjectByName('JeepCPU01')!;
+    const model = fitCar(source, data.bodies.find((b) => b.name === rival.name)!, carMaterials);
+    const view = { rival, model, shadow: new BlobShadow(), pose: new Blend() };
+    scene.add(model, view.shadow.mesh);
+    return view;
+  });
   const pickups = new PickupView(game.pickups, { fuel: fuelCard, repair: repairCard });
   scene.add(...pickups.meshes);
   const car = new Blend();
@@ -119,6 +128,7 @@ async function start() {
   };
   const record = () => {
     car.push(game.car.position, game.car.rotation);
+    for (const { rival, pose } of rivals) pose.push(rival.position, rival.rotation);
     eye.push(game.camera.position);
     target.push(game.camera.target);
   };
@@ -164,6 +174,7 @@ async function start() {
     if (!paused) owed = Math.min(owed + elapsed, MAX_CATCH_UP);
     if (game.run.ending) endedFor += elapsed;
     if (endedFor > RESULTS_DELAY) hud.showResults(game.run, game.pickups);
+    game.camera.aspect = camera.aspect;
     while (owed >= FRAME) {
       game.frame(controls);
       record();
@@ -187,6 +198,14 @@ async function start() {
     player.setOpacity(wrecked ? Math.max(1 - endedFor / RESULTS_DELAY, 0) : 1);
     shadow.update(game.car, car.position, car.rotation);
     if (wrecked) shadow.mesh.visible = false;
+    for (const { rival, model, shadow, pose } of rivals) {
+      pose.at(t);
+      model.visible = rival.isVisible;
+      model.position.copy(pose.position);
+      model.quaternion.copy(pose.rotation);
+      shadow.update(rival, pose.position, pose.rotation);
+      if (!rival.isVisible) shadow.mesh.visible = false;
+    }
     if (!paused) pickups.update(now / 1000);
     camera.position.copy(eye.position);
     camera.lookAt(target.position);

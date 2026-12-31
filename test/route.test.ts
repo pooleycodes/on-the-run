@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs';
 import { Quaternion, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { FUEL_MAX } from '../src/sim/constants';
-import { loadGame } from './load-city';
+import { loadGame, removeRivals } from './load-city';
 
 /** Two laps and the final stretch, recorded from a real run of the original's route. */
 const route: [number, number][] = JSON.parse(readFileSync(new URL('./route.json', import.meta.url), 'utf8'));
 
 test('the whole route is drivable without dropping out of the city', async () => {
   const game = await loadGame();
+  removeRivals(game);
   const { car } = game;
   const zones = new Set<number>();
   let next = 0;

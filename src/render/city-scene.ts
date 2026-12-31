@@ -102,13 +102,14 @@ export function buildCity(world: Object3D, cars: Object3D, data: CityData, aniso
 
 /** Fits a car model to its physics body. The two share a shape but not an orientation. */
 export function fitCar(model: Object3D, body: BodyData, materials: MaterialSet): Group {
-  const target = bounds(new Float32Array(body.vertices));
+  const shape = new Float32Array(body.vertices);
+  const target = bounds(shape);
   const size = 10;
-  let best = { error: Infinity, matrix: new Matrix4() };
   const parts = partsOf(model, materials, new Matrix4(), true);
   const points = mergeGeometries(parts.map((p) => p.geometry)).getAttribute('position').array as Float32Array;
 
   // Try the four headings, both upright (Z up) and as authored (Y up).
+  const fits: { error: number; matrix: Matrix4 }[] = [];
   for (const upright of [true, false]) {
     for (let quarter = 0; quarter < 4; quarter++) {
       const turn = (quarter * Math.PI) / 2;
@@ -118,12 +119,39 @@ export function fitCar(model: Object3D, body: BodyData, materials: MaterialSet):
       matrix.scale(new Vector3(size, size, size));
       const box = bounds(points, matrix);
       const error = box.min.distanceTo(target.min) + box.max.distanceTo(target.max);
-      if (error < best.error) best = { error, matrix };
+      const shift = target.min.clone().add(target.max).sub(box.min).sub(box.max).multiplyScalar(0.5);
+      fits.push({ error, matrix: matrix.premultiply(new Matrix4().makeTranslation(shift)) });
     }
   }
-  const fitted = bounds(points, best.matrix);
-  const shift = target.min.add(target.max).sub(fitted.min).sub(fitted.max).multiplyScalar(0.5);
-  return group(parts, new Matrix4().makeTranslation(shift).multiply(best.matrix));
+  // Many cars are the same size either way round, so close calls go by the shape itself.
+  // Some bodies are plain boxes, which cannot tell either: those keep the best size match.
+  fits.sort((a, b) => a.error - b.error);
+  let best = { matrix: fits[0].matrix, gap: Infinity };
+  for (const { error, matrix } of fits) {
+    if (error > fits[0].error + 0.5) break;
+    const gap = gapBetween(shape, points, matrix);
+    if (gap < best.gap - 0.01) best = { matrix, gap };
+  }
+  return group(parts, best.matrix);
+}
+
+/** Average distance from each corner of a shape to the nearest point of a model. */
+function gapBetween(shape: Float32Array, points: Float32Array, transform: Matrix4) {
+  const placed = new Float32Array(points.length);
+  const point = new Vector3();
+  for (let i = 0; i < points.length; i += 3) point.fromArray(points, i).applyMatrix4(transform).toArray(placed, i);
+  let total = 0;
+  for (let i = 0; i < shape.length; i += 3) {
+    let nearest = Infinity;
+    for (let k = 0; k < placed.length; k += 3) {
+      nearest = Math.min(
+        nearest,
+        (placed[k] - shape[i]) ** 2 + (placed[k + 1] - shape[i + 1]) ** 2 + (placed[k + 2] - shape[i + 2]) ** 2,
+      );
+    }
+    total += Math.sqrt(nearest);
+  }
+  return (3 * total) / shape.length;
 }
 
 /** Converts imported materials to the simple shading the original used. */

@@ -69,6 +69,11 @@ export class PlayerCar {
     this.readPose();
   }
 
+  /** Unit vector the car is pointing along. */
+  get heading() {
+    return new Vector3(1, 0, 0).applyQuaternion(this.rotation);
+  }
+
   get isFlipped() {
     return this.flippedFor > 0;
   }
