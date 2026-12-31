@@ -122,3 +122,20 @@ test('the flat tunnel floor is never mistaken for a wall', () => {
   }
   expect(worstKick).toBeLessThan(1);
 });
+
+test('a hard landing on the street does damage, and so does a tunnel wall', () => {
+  // Both are meshes, which report their contacts differently from the simpler shapes.
+  const { car } = game;
+  car.place(car.position.clone().setZ(12), car.rotation.clone());
+  drive(40);
+  expect(car.height).toBeLessThan(0.1);
+  expect(game.run.body).toBeLessThan(100);
+
+  game.reset();
+  game.city.setZone(18);
+  car.place(new Vector3(-450, -1207, -14.9), new Quaternion().setFromAxisAngle(Z, Math.PI));
+  drive(60, { forward: true });
+  expect(game.run.body).toBe(100);
+  drive(25, { forward: true, left: true });
+  expect(game.run.body).toBeLessThan(100);
+});

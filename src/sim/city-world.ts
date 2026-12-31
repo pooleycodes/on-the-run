@@ -4,6 +4,7 @@
 // ground probing and the camera look at whatever is visible.
 
 import RAPIER from '@dimforge/rapier3d-compat';
+import { Quaternion, Vector3 } from 'three';
 import { PLAYER, WALLS, cityBodies, type BodyData, type CityData, type Surface } from './city-data';
 import {
   ANGULAR_DRAG, GRAVITY, LINEAR_DRAG, METRES_PER_FOOT, MIN_IMPACT, SUB_STEPS, TIME_STEP,
@@ -185,17 +186,22 @@ export class CityWorld {
     const before = motions.get(body.handle);
     if (!before) return;
     const collider = body.collider(0);
+    const position = body.translation() as Vector3;
+    const rotation = body.rotation() as Quaternion;
     this.physics.contactPairsWith(collider, (other) => {
       const otherBody = other.parent()!;
       let fastest = 0;
-      this.physics.contactPair(collider, other, (manifold) => {
+      this.physics.contactPair(collider, other, (manifold, flipped) => {
         const normal = manifold.normal();
-        for (let i = 0; i < manifold.numSolverContacts(); i++) {
-          const point = manifold.solverContactPoint(i);
-          if (!point) continue;
+        // Not the solver's contacts, because Rapier lists none for meshes.
+        for (let i = 0; i < manifold.numContacts(); i++) {
+          const local = flipped ? manifold.localContactPoint2(i) : manifold.localContactPoint1(i);
+          if (!local) continue;
+          const point = new Vector3().copy(local as Vector3).applyQuaternion(rotation).add(position);
           const motion = motions.get(otherBody.handle);
-          const closing = speedAlong(before, point, normal) - (motion ? speedAlong(motion, point, normal) : 0);
-          fastest = Math.max(fastest, Math.abs(closing));
+          const closing = Math.abs(speedAlong(before, point, normal) - (motion ? speedAlong(motion, point, normal) : 0));
+          // Rapier also lists places that are merely close.
+          if (manifold.contactDist(i) <= closing * this.physics.timestep) fastest = Math.max(fastest, closing);
         }
       });
       const speed = fastest * METRES_PER_FOOT;
