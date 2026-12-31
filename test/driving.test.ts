@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { beforeAll, beforeEach, expect, test } from 'vitest';
 import type { Controls } from '../src/sim/player-car';
 import type { Game } from '../src/sim/game';
+import { readStick } from '../src/touch';
 import { loadGame } from './load-city';
 
 const idle: Controls = { forward: false, backward: false, left: false, right: false, brake: false };
@@ -48,6 +49,29 @@ test('left turns left, and reversing swaps the direction', () => {
   const reversing = heading();
   drive(8, { backward: true, left: true });
   expect(heading()).toBeLessThan(reversing - 0.1);
+});
+
+test('the thumb stick steers in proportion, and matches the keys at full push', () => {
+  const turnWith = (keys: Partial<Controls>) => {
+    game.reset();
+    drive(40, { forward: true });
+    const before = heading();
+    drive(15, { forward: true, ...keys });
+    return before - heading();
+  };
+  const [slight, full, key] = [turnWith({ steer: 0.3 }), turnWith({ steer: 1 }), turnWith({ right: true })];
+  expect(slight).toBeGreaterThan(0.05);
+  expect(slight).toBeLessThan(full * 0.6);
+  expect(full).toBeCloseTo(key, 5);
+});
+
+test('the thumb stick drives forward unless it is pulled down', () => {
+  expect(readStick(0.1, 0.1)).toEqual({ forward: false, backward: false, steer: 0 });
+  expect(readStick(0, 1)).toMatchObject({ forward: true, backward: false });
+  expect(readStick(1, 0)).toEqual({ forward: true, backward: false, steer: 1 });
+  expect(readStick(-1, 0).steer).toBe(-1);
+  expect(readStick(0, -1)).toMatchObject({ forward: false, backward: true });
+  expect(readStick(0.1, 1).steer).toBeCloseTo(0);
 });
 
 test('the handbrake turns harder than steering, the same way', () => {

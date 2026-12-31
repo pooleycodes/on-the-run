@@ -16,6 +16,8 @@ export interface Controls {
   left: boolean;
   right: boolean;
   brake: boolean;
+  /** Analogue steering from -1 (left) to 1 (right). Used instead of the keys unless it is 0. */
+  steer?: number;
 }
 
 export type Ground = 'road' | 'pavement' | 'air';
@@ -157,7 +159,7 @@ export class PlayerCar {
 
     // Opposite keys cancel out, and the brake overrides the throttle.
     const throttle = input.brake || input.forward === input.backward ? 0 : input.forward ? 1 : -1;
-    const steer = Number(input.left) - Number(input.right);
+    const steer = -(input.steer ?? 0) || Number(input.left) - Number(input.right);
 
     this.speed = velocity.dot(forward);
     this.climb = velocity.dot(up);
@@ -181,7 +183,8 @@ export class PlayerCar {
       if (input.brake) impulse.addScaledVector(forward, -this.speed * h.brake);
 
       const yaw = spin.dot(up);
-      const maxYaw = Math.min(Math.abs(this.speed), (1 - share) * h.maxTurnSpeed);
+      // Half a push of the stick turns the car half as fast.
+      const maxYaw = Math.min(Math.abs(this.speed), (1 - share) * h.maxTurnSpeed) * Math.abs(steer);
       const canTurn = Math.abs(yaw) < maxYaw;
       if (canTurn && steer !== 0) {
         if (this.sliding) {

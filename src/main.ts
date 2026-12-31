@@ -10,6 +10,7 @@ import { PlayerModel } from './render/player-model';
 import { PLAYER, type CityData } from './sim/city-data';
 import { FRAMES_PER_SECOND, chase } from './sim/constants';
 import { Game } from './sim/game';
+import { listenToTouch } from './touch';
 import { createTuningPanel } from './tuning';
 import './style.css';
 
@@ -151,13 +152,15 @@ async function start() {
   };
   const hud = new Hud(restart);
   const tuning = createTuningPanel(collisionView);
+  const togglePause = () => {
+    if (!game.run.ending) setPaused(!paused);
+  };
   const controls = listenToKeyboard({
     KeyR: restart,
     KeyT: () => tuning.show(tuning._hidden),
-    KeyP: () => {
-      if (!game.run.ending) setPaused(!paused);
-    },
+    KeyP: togglePause,
   });
+  listenToTouch(controls, { pause: togglePause, restart });
 
   restart();
   document.querySelector<HTMLElement>('#hud')!.hidden = false;

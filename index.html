@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>On The Run</title>
     <link rel="icon" href="data:," />
   </head>
@@ -17,6 +17,17 @@
       <div id="readout"></div>
     </div>
     <div id="message" role="status">Loading the city…</div>
+    <div id="touch">
+      <div id="stick-zone"></div>
+      <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+      <button id="brake" type="button">Brake</button>
+      <button id="restart" class="small" type="button" aria-label="Restart">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5" /></svg>
+      </button>
+      <button id="pause" class="small" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+    </div>
     <section id="results" aria-labelledby="results-title" hidden>
       <h1 id="results-title" data-value="title"></h1>
       <dl>
@@ -29,7 +40,10 @@
       </dl>
       <button id="again" type="button">Play again</button>
     </section>
-    <div id="help">Arrows or WASD to drive · Space to brake · Down at speed to handbrake turn · R restart · P pause · T tuning</div>
+    <div id="help">
+      <span class="for-keys">Arrows or WASD to drive · Space to brake · Down at speed to handbrake turn · R restart · P pause · T tuning</span>
+      <span class="for-touch">Push the stick to drive and steer. Pull it down to reverse, or at speed to handbrake turn.</span>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -15,6 +15,9 @@ npm run build    # production files in dist/
 Arrows or WASD drive, Space brakes, Down at speed is the handbrake. R restarts, P pauses and T opens the
 handling sliders.
 
+On a phone or tablet, a thumb stick replaces the keys. Push it to drive and steer, pull it down to reverse, or at
+speed to handbrake turn. It shows up on any touch screen at the first touch, and a key press hides it again.
+
 ## Publish it
 
 Every push to `main` runs the tests, builds the game and publishes it to GitHub Pages. Turn this on once in the
@@ -26,7 +29,7 @@ GitHub repo under Settings > Pages by setting the source to GitHub Actions.
 - [x] 2. Core loop: fuel, damage, pickups, HUD, restart
 - [x] 3. Enemies: the van, the ramming jeep, the ambush jeep
 - [ ] 4. Story: traffic light, level crossings, train, truck, endings
-- [ ] 5. Finish: sound, particles, original screens, touch and gamepad, smaller download
+- [ ] 5. Finish: sound, particles, original screens, gamepad, smaller download
 
 ## How it is put together
 

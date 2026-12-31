@@ -15,8 +15,8 @@ canvas { display: block; }
 .gauge { position: absolute; top: 0; width: clamp(112px, 20vw, 220px); aspect-ratio: 2; }
 .gauge img { position: absolute; left: 0; top: 0; width: 100%; }
 .gauge .marker { top: 26.6%; width: 25%; translate: -50% -50%; transition: left 0.3s linear; }
-#fuel { left: 12px; }
-#body { right: 12px; }
+#fuel { left: calc(12px + env(safe-area-inset-left)); }
+#body { right: calc(12px + env(safe-area-inset-right)); }
 .gauge.low img:first-child { animation: low 0.6s steps(1) infinite; }
 @keyframes low { 50% { opacity: 0.35; } }
 
@@ -35,3 +35,44 @@ canvas { display: block; }
 }
 #again:hover { background: #ffe066; }
 #again:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* Touch controls. The body gets this class on phones, or at the first touch. */
+#touch, .for-touch { display: none; }
+.touch #touch, .touch .for-touch { display: block; }
+.touch .for-keys { display: none; }
+.touch, .touch canvas { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.touch #help { top: 30%; bottom: auto; }
+@media (orientation: landscape) { .touch #help { padding: 0 130px; } } /* clear of the buttons */
+
+#touch > * { position: fixed; touch-action: none; }
+#stick-zone { left: 0; bottom: 0; width: 55%; height: 65%; }
+#stick, #brake, #touch .small {
+  box-sizing: border-box; border-radius: 50%; border: 2px solid #fff9; background: #14202c66; color: #fff;
+}
+#stick {
+  left: calc(24px + env(safe-area-inset-left)); bottom: calc(28px + env(safe-area-inset-bottom));
+  width: 128px; height: 128px; opacity: 0.7; pointer-events: none;
+}
+#knob { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; border-radius: 50%; background: #ffd21f; }
+#stick.held { opacity: 1; }
+#brake {
+  right: calc(28px + env(safe-area-inset-right)); bottom: calc(44px + env(safe-area-inset-bottom));
+  width: 92px; height: 92px; padding: 0; font: 700 15px system-ui, sans-serif;
+}
+#brake.held { background: #d8352acc; }
+#touch .small {
+  top: calc(clamp(112px, 20vw, 220px) / 2 + 24px); width: 44px; height: 44px; padding: 10px;
+}
+#touch .small svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+#pause { right: calc(12px + env(safe-area-inset-right)); }
+#restart { right: calc(66px + env(safe-area-inset-right)); }
+
+/* A phone held sideways: keep the whole results panel, and its button, on screen. */
+@media (max-height: 430px) {
+  #results { padding: 12px 20px; font-size: 14px; }
+  #results h1 { margin-bottom: 4px; font-size: 20px; }
+  #results dl { margin-bottom: 10px; }
+  #results dl div { padding: 2px 0; }
+  #results .score { margin-top: 4px; padding-top: 5px; font-size: 16px; }
+  #again { padding: 9px; }
+}

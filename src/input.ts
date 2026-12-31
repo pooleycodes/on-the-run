@@ -1,6 +1,6 @@
 import type { Controls } from './sim/player-car';
 
-const KEYS: Record<string, keyof Controls> = {
+const KEYS: Record<string, Exclude<keyof Controls, 'steer'>> = {
   ArrowUp: 'forward', KeyW: 'forward',
   ArrowDown: 'backward', KeyS: 'backward',
   ArrowLeft: 'left', KeyA: 'left',
