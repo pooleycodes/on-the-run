@@ -104,3 +104,21 @@ test('barriers get knocked over', () => {
   const after = barrier.translation();
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(2);
 });
+
+test('the flat tunnel floor is never mistaken for a wall', () => {
+  // Rapier did that now and then with the original floor, a box 3000 feet wide.
+  const west = new Quaternion().setFromAxisAngle(Z, Math.PI);
+  let worstKick = 0;
+  for (const lane of [-1205, -1206, -1207, -1208, -1209]) {
+    game.reset();
+    game.city.setZone(18);
+    game.car.place(new Vector3(-400, lane, -14.9), west);
+    drive(10);
+    for (let i = 0; i < 160; i++) {
+      drive(1, { forward: true, left: i % 40 < 2, right: i % 40 >= 20 && i % 40 < 22 });
+      worstKick = Math.max(worstKick, Math.abs(game.car.body.linvel().z));
+    }
+    expect(game.car.position.x).toBeLessThan(-550); // got well down the tunnel
+  }
+  expect(worstKick).toBeLessThan(1);
+});

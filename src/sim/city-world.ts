@@ -18,6 +18,14 @@ const BUILDING = 16;
 /** The player's car, for the wall that only stops the others. */
 const PLAYER_CAR = 32;
 const ANYTHING_MOVABLE = MOVABLE | PLAYER_CAR;
+
+/** The floor of the tunnel and the canal: a box 3000 feet wide. */
+const FLOOR = 'HavocPlane01';
+/**
+ * Rapier loses precision on convex shapes wider than this, in feet, and now and then reports
+ * flat ground as a wall. That throws cars about, so such bodies need another kind of shape.
+ */
+const TOO_WIDE = 200;
 const groups = (member: number, collidesWith: number) => (member << 16) | collidesWith;
 
 export interface Vec {
@@ -61,6 +69,21 @@ function speedAlong({ linear, angular, centre }: Motion, point: Vec, direction: 
     (linear.y + angular.z * x - angular.x * z) * direction.y +
     (linear.z + angular.x * y - angular.y * x) * direction.z
   );
+}
+
+/** An endless flat surface level with the top of a body. */
+function floorOf(body: BodyData) {
+  const top = Math.max(...body.vertices.filter((_, i) => i % 3 === 2));
+  return new RAPIER.ColliderDesc(new RAPIER.HalfSpace({ x: 0, y: 0, z: 1 })).setTranslation(0, 0, top);
+}
+
+/** Longest side of a body's bounding box. */
+function widthOf({ vertices }: BodyData) {
+  const sides = [0, 1, 2].map((axis) => {
+    const along = vertices.filter((_, i) => i % 3 === axis);
+    return Math.max(...along) - Math.min(...along);
+  });
+  return Math.max(...sides);
 }
 
 export class CityWorld {
@@ -115,7 +138,8 @@ export class CityWorld {
 
     const vertices = new Float32Array(body.vertices);
     const desc =
-      (moves || body.convex ? RAPIER.ColliderDesc.convexHull(vertices) : null) ??
+      (body.name === FLOOR ? floorOf(body) : null) ??
+      (moves || (body.convex && widthOf(body) < TOO_WIDE) ? RAPIER.ColliderDesc.convexHull(vertices) : null) ??
       RAPIER.ColliderDesc.trimesh(
         vertices,
         new Uint32Array(body.triangles),
